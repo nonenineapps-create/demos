@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bar · Demo</title>
+<style>
+:root{--bg:#e9edf0;--card:#fff;--ink:#1d2a35;--mut:#65717c;--acc:#b7791f;--libre:#2f855a;--ocu:#c0392b;--res:#d69e2e;--line:#d5dbe0}
+@media (prefers-color-scheme:dark){:root{--bg:#10171d;--card:#1b252e;--ink:#edf1f4;--mut:#9aa7b2;--line:#2c3a46}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif;padding-bottom:60px}
+header{background:#1d2a35;color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:flex-end}
+header h1{margin:0;font-size:20px}header small{opacity:.7}
+header .big{font-size:36px;font-weight:800;line-height:1;color:#f2c46d;text-align:right}
+nav{display:flex;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:5}
+nav button{flex:1;padding:14px 2px;border:0;background:none;color:var(--mut);font:600 14px inherit;border-bottom:3px solid transparent}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+main{max-width:760px;margin:auto;padding:14px}
+.mapa{position:relative;height:430px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.zona{position:absolute;left:3%;width:94%;border-radius:10px;font-size:12px;color:var(--mut);padding:3px 8px}
+.mesa{position:absolute;border:0;border-radius:10px;color:#fff;font:700 15px inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--libre)}
+.mesa small{font-weight:500;font-size:12px}.mesa.o{background:var(--ocu)}.mesa.r{background:var(--res)}
+.leyenda{display:flex;gap:14px;font-size:13px;color:var(--mut);margin:10px 2px}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid var(--line)}
+.fl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.b{border:0;border-radius:9px;padding:10px 14px;background:var(--ink);color:var(--bg);font:600 16px inherit}
+.b.p{background:var(--acc);color:#fff}.b.s{background:var(--line);color:var(--ink)}.b.sm{padding:6px 11px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);margin:4px 0 10px;font:inherit}
+label{font-size:13px;color:var(--mut);font-weight:600}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.slots button{padding:8px 11px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;font:600 14px inherit}.slots button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin:10px 0}
+.prods button{padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:600 14px inherit}
+.prods button small{display:block;color:var(--mut);font-weight:500}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.modal>div{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+@media(min-width:600px){.modal{align-items:center}.modal>div{border-radius:16px}}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal b{font-size:12px;color:var(--mut)}
+.cal button{aspect-ratio:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;font:600 14px inherit;position:relative}
+.cal button.sel{background:var(--ink);color:var(--bg)}.cal button.hoy{border-color:var(--acc);border-width:2px}
+.cal button i{position:absolute;right:3px;top:2px;font-size:10px;font-style:normal;background:var(--acc);color:#fff;border-radius:99px;padding:0 5px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 3px;border-bottom:1px solid var(--line);text-align:left}td.r{text-align:right}
+.vacio{text-align:center;color:var(--mut);padding:24px 8px}
+.ticket{background:#fff;color:#000;padding:16px;font-family:ui-monospace,Menlo,monospace;font-size:14px;border-radius:8px}
+@media print{header,nav,main,.nop{display:none!important}.modal{position:static;background:none}.modal>div{max-height:none;padding:0;background:none}}
+</style>
+</head>
+<body>
+<header><div><h1>Bar</h1><small id="sub"></small></div><div><div class="big" id="hoyT">0€</div><small>Caja de hoy</small></div></header>
+<nav id="nav"></nav>
+<main id="v"></main>
+
+<script>
+/* ===== LICENCIA (ver bloque-licencia.js) ===== */
+const API = 'https://script.google.com/macros/s/AKfycbw_3GaOywiRX0874knDg2EstHBo_UhcYex0F-X9QhGl54JFR0iYJM6WmOZX2ONZDU7-/exec';
+const APP = 'bar';
+let CODIGO = ''; try { CODIGO = localStorage.getItem('lic_' + APP) || ''; } catch (e) {}
+const LOCAL = API.indexOf('PEGA') === 0, DB = {};
+
+async function api(accion, tabla, fila, extra) {
+  if (LOCAL) { // modo prueba sin servidor
+    DB[tabla] = DB[tabla] || [];
+    if (accion === 'listar') return { ok: true, datos: DB[tabla] };
+    if (accion === 'guardar') {
+      fila.id = fila.id || Math.random().toString(36).slice(2, 10);
+      const i = DB[tabla].findIndex(r => r.id == fila.id);
+      if (i >= 0) Object.assign(DB[tabla][i], fila); else DB[tabla].push(Object.assign({}, fila));
+      return { ok: true, id: fila.id };
+    }
+    if (accion === 'borrar') { DB[tabla] = DB[tabla].filter(r => r.id != extra.id); return { ok: true }; }
+    return { ok: true };
+  }
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ accion, app: APP, codigo: CODIGO, tabla, fila }, extra || {})) });
+  const j = await r.json();
+  if (!j.ok && /vencid|revocad|válido|otra app/i.test(j.msg || '')) pantallaCodigo(j.msg);
+  return j;
+}
+function pantallaCodigo(aviso) {
+  let o = document.getElementById('lic');
+  if (!o) {
+    o = document.createElement('div'); o.id = 'lic';
+    o.style.cssText = 'position:fixed;inset:0;background:#1d2a35;color:#fff;z-index:999;display:flex;align-items:center;justify-content:center;padding:20px';
+    o.innerHTML = '<div style="max-width:320px;width:100%;text-align:center"><h2>Activa tu demo</h2><p style="opacity:.7">Escribe el código que te enviamos</p><input id="lc" placeholder="CÓDIGO" style="text-align:center;text-transform:uppercase;font-size:18px"><button class="b p" id="lb" style="width:100%">Entrar</button><p id="lm" style="color:#f2a79e;min-height:20px"></p></div>';
+    document.body.appendChild(o);
+    document.getElementById('lb').onclick = async () => {
+      CODIGO = document.getElementById('lc').value.trim().toUpperCase();
+      lm.textContent = 'Comprobando...';
+      try {
+        const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ accion: 'validar', app: APP, codigo: CODIGO }) })).json();
+        if (j.ok) { try { localStorage.setItem('lic_' + APP, CODIGO); } catch (e) {} o.remove(); arrancar(); } else lm.textContent = j.msg;
+      } catch (e) { lm.textContent = 'Sin conexión'; }
+    };
+  }
+  if (aviso) document.getElementById('lm').textContent = aviso;
+}
+async function iniciarLicencia() {
+  if (LOCAL) return arrancar();
+  if (!CODIGO) return pantallaCodigo();
+  try {
+    const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ accion: 'validar', app: APP, codigo: CODIGO }) })).json();
+    j.ok ? arrancar() : pantallaCodigo(j.msg);
+  } catch (e) { pantallaCodigo('Sin conexión'); }
+}
+
+/* ===== UTILIDADES ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const loc = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString();
+const hoy = () => loc().slice(0, 10), hora = () => loc().slice(11, 16);
+const fecha = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '-';
+const eur = n => (Math.round(Number(n) * 100) / 100).toFixed(2).replace('.', ',') + '€';
+const NOM = 'Bar Demo';
+const MESAS = [
+  ...[6, 26, 46, 66].map((x, i) => ({ id: 'B' + (i + 1), x, y: 6, w: 18, h: 10 })),
+  ...[6, 30, 54].map((x, i) => ({ id: 'S' + (i + 1), x, y: 28, w: 20, h: 14 })),
+  ...[6, 30, 54].map((x, i) => ({ id: 'S' + (i + 4), x, y: 48, w: 20, h: 14 })),
+  { id: 'S7', x: 78, y: 28, w: 16, h: 34 },
+  ...[6, 30, 54].map((x, i) => ({ id: 'T' + (i + 1), x, y: 76, w: 20, h: 14 })), { id: 'T4', x: 78, y: 76, w: 16, h: 14 }];
+const PROD0 = [['Caña', 1.8], ['Café', 1.3], ['Refresco', 2], ['Copa de vino', 2.5], ['Agua', 1.5], ['Tapa', 3], ['Bocadillo', 4.5], ['Ración', 8]];
+let MSGR = 'Hola {nombre}, te recordamos tu reserva el {fecha} a las {hora} para {personas} personas (mesa {mesa}). Si no puedes venir, avísanos con antelación para cancelarla. ¡Gracias!';
+const CAP = {}, cap = id => CAP[id] || (id[0] === 'B' ? 2 : id === 'S7' ? 8 : id === 'T4' ? 6 : 4), tmin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+let PR = [], M = {}, R = [], V = [], tab = 'mesas', mesaSel = null, dia = hoy(), mesCal = hoy().slice(0, 7), cDia = hoy(), cMes = hoy().slice(0, 7);
+
+/* ===== DATOS ===== */
+async function arrancar() {
+  const [p, m, r, v, aj] = await Promise.all(['productos', 'mesas', 'reservas', 'ventas', 'ajustes'].map(t => api('listar', t)));
+  const g = (aj.datos || []).find(x => x.id === 'cfg'); if (g && g.msgRes) MSGR = g.msgRes;
+  PR = p.datos || []; R = r.datos || []; V = v.datos || [];
+  (m.datos || []).forEach(x => { if (Number(x.cap)) CAP[x.id] = Number(x.cap); try { M[x.id] = JSON.parse(x.consumo || '[]'); } catch (e) { M[x.id] = []; } });
+  if (!PR.length) { for (const [n, pr] of PROD0) { const q = { nombre: n, precio: pr }; q.id = (await api('guardar', 'productos', q)).id; PR.push(q); } }
+  pintar();
+}
+const cons = id => M[id] || [];
+const total = id => cons(id).reduce((s, i) => s + i.p * i.q, 0);
+const guardaMesa = id => api('guardar', 'mesas', { id, consumo: JSON.stringify(cons(id)), cap: cap(id) });
+
+/* ===== VISTAS ===== */
+function pintar() {
+  const t = V.filter(x => x.fecha === hoy()).reduce((s, x) => s + Number(x.total), 0);
+  $('hoyT').textContent = eur(t); $('sub').textContent = MESAS.filter(m => cons(m.id).length).length + ' de ' + MESAS.length + ' mesas ocupadas';
+  nav.innerHTML = [['mesas', 'Mesas'], ['reservas', 'Reservas'], ['caja', 'Caja'], ['carta', 'Ajustes']].map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';pintar()">${n}</button>`).join('');
+  v.innerHTML = { mesas: vMesas, reservas: vReservas, caja: vCaja, carta: vCarta }[tab]();
+}
+function estado(id) {
+  if (cons(id).length) return 'o';
+  return R.some(r => r.fecha === hoy() && r.mesa === id) ? 'r' : '';
+}
+function vMesas() {
+  return `<div class="mapa">
+  <div class="zona" style="top:2%;height:18%;background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 12px)">Barra</div>
+  <div class="zona" style="top:23%;height:44%;border:1px solid var(--line)">Salón</div>
+  <div class="zona" style="top:70%;height:27%;border:2px dashed var(--line)">Terraza</div>
+  ${MESAS.map(m => `<button class="mesa ${estado(m.id)}" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%" onclick="abrirMesa('${m.id}')">${m.id}<small>${cons(m.id).length ? eur(total(m.id)) : cap(m.id) + ' pers.'}</small></button>`).join('')}</div>
+  <div class="leyenda"><span><i style="background:var(--libre)"></i>Libre</span><span><i style="background:var(--ocu)"></i>Ocupada</span><span><i style="background:var(--res)"></i>Reservada hoy</span></div>`;
+}
+function vReservas() {
+  const [y, mo] = mesCal.split('-').map(Number), pri = (new Date(y, mo - 1, 1).getDay() + 6) % 7, dm = new Date(y, mo, 0).getDate();
+  let c = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<b>${d}</b>`).join('') + '<span></span>'.repeat(pri);
+  for (let d = 1; d <= dm; d++) {
+    const f = mesCal + '-' + String(d).padStart(2, '0'), n = R.filter(r => r.fecha === f).length;
+    c += `<button class="${f === dia ? 'sel' : ''} ${f === hoy() ? 'hoy' : ''}" onclick="dia='${f}';pintar()">${d}${n ? `<i>${n}</i>` : ''}</button>`;
+  }
+  const lista = R.filter(r => r.fecha === dia).sort((a, b) => a.hora < b.hora ? -1 : 1);
+  return `<div class="fl" style="margin-bottom:8px"><button class="b s sm" onclick="movMes(-1)">‹</button><b>${mesCal}</b><button class="b s sm" onclick="movMes(1)">›</button></div><div class="cal">${c}</div>
+  <div class="fl" style="margin:14px 0 8px"><b>${fecha(dia)}</b><button class="b p sm" onclick="formReserva()">+ Reserva</button></div>
+  ${lista.length ? lista.map(r => `<div class="card fl"><div><b>${esc(r.hora)} · ${esc(r.nombre)}</b><br><small style="color:var(--mut)">${esc(r.personas)} pers. · Mesa ${esc(r.mesa)} ${r.tel ? '· ' + esc(r.tel) : ''}</small></div><div style="display:grid;gap:5px"><button class="b g sm" onclick="recRes('${r.id}')">Recordar</button><button class="b s sm" onclick="formReserva('${r.id}')">Editar</button></div></div>`).join('') : '<div class="vacio">Sin reservas este día.</div>'}`;
+}
+function movMes(n) { const d = new Date(mesCal + '-01T12:00:00'); d.setMonth(d.getMonth() + n); mesCal = d.toISOString().slice(0, 7); pintar(); }
+function resumen(l) {
+  const t = f => l.filter(x => !f || x.forma === f).reduce((s, x) => s + Number(x.total), 0);
+  return `<table><tr><td>Tickets</td><td class="r"><b>${l.length}</b></td></tr><tr><td>Efectivo</td><td class="r">${eur(t('Efectivo'))}</td></tr><tr><td>Tarjeta</td><td class="r">${eur(t('Tarjeta'))}</td></tr><tr><td><b>Total</b></td><td class="r"><b>${eur(t())}</b></td></tr></table>`;
+}
+function vCaja() {
+  const d = V.filter(x => x.fecha === cDia), m = V.filter(x => x.fecha.slice(0, 7) === cMes);
+  return `<div class="card"><label>Cierre del día</label><input type="date" value="${cDia}" onchange="cDia=this.value;pintar()">${resumen(d)}
+  <button class="b p" style="width:100%;margin-top:10px" onclick="csv('dia')">Descargar cierre del día</button></div>
+  <div class="card"><label>Cierre del mes</label><input type="month" value="${cMes}" onchange="cMes=this.value;pintar()">${resumen(m)}
+  <button class="b p" style="width:100%;margin-top:10px" onclick="csv('mes')">Descargar cierre del mes</button></div>
+  <div class="card"><b>Tickets del día</b>${d.length ? `<table>${d.map(x => `<tr><td>${esc(x.hora)}</td><td>Mesa ${esc(x.mesa)}</td><td>${esc(x.forma)}</td><td class="r">${eur(x.total)}</td></tr>`).join('')}</table>` : '<div class="vacio">Aún no hay ventas este día.</div>'}</div>`;
+}
+function vCarta() {
+  return `<div class="card"><label>Mensaje de recordatorio de reserva</label><textarea id="m_r" rows="4">${esc(MSGR)}</textarea><small style="color:var(--mut)">Usa {nombre}, {fecha}, {hora}, {personas} y {mesa}. El teléfono debe llevar prefijo, por ejemplo 34600111222.</small>
+  <button class="b p" style="width:100%;margin-top:10px" onclick="guardarMsgR()">Guardar mensaje</button></div><div class="card"><b>Añadir producto</b><div class="row"><input id="pn" placeholder="Nombre"><input id="pp" type="number" step="0.1" placeholder="Precio €"></div><button class="b p" style="width:100%" onclick="addProd()">Añadir a la carta</button></div>
+  ${PR.map(p => `<div class="card fl"><span>${esc(p.nombre)}</span><span>${eur(p.precio)} <button class="b s sm" onclick="delProd('${p.id}')">Quitar</button></span></div>`).join('')}`;
+}
+
+/* ===== MODALES ===== */
+function modal(h) { const x = $('mod'); if (x) x.remove(); const m = document.createElement('div'); m.className = 'modal'; m.id = 'mod'; m.innerHTML = '<div>' + h + '</div>'; m.onclick = e => { if (e.target === m) cerrar(); }; document.body.appendChild(m); }
+function cerrar() { const m = $('mod'); if (m) m.remove(); mesaSel = null; }
+
+function abrirMesa(id) { mesaSel = id; pintarMesa(); }
+function pintarMesa() {
+  const id = mesaSel, c = cons(id), res = R.filter(r => r.fecha === hoy() && r.mesa === id);
+  modal(`<div class="fl"><h3 style="margin:0">Mesa ${id}</h3><button class="b s sm" onclick="cerrar();pintar()">Cerrar</button></div>
+  <div class="fl" style="margin:6px 0"><small style="color:var(--mut)">Personas que caben en esta mesa</small><select style="width:90px;margin:0" onchange="CAP[mesaSel]=+this.value;guardaMesa(mesaSel);pintarMesa()">${[2, 3, 4, 5, 6, 8, 10, 12].map(n => `<option ${cap(id) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+  ${res.map(r => `<small style="color:var(--mut)">Reserva ${esc(r.hora)} · ${esc(r.nombre)}</small><br>`).join('')}
+  <div class="prods">${PR.map(p => `<button onclick="sumar('${p.id}',1)">${esc(p.nombre)}<small>${eur(p.precio)}</small></button>`).join('')}</div>
+  <div class="card">${c.length ? c.map(i => `<div class="fl" style="padding:4px 0"><span>${esc(i.n)}</span><span><button class="b s sm" onclick="sumar('${i.pid}',-1)">−</button> ${i.q} <button class="b s sm" onclick="sumar('${i.pid}',1)">+</button> &nbsp; ${eur(i.p * i.q)}</span></div>`).join('') : '<div class="vacio">Toca un producto para anotarlo.</div>'}
+  <div class="fl" style="border-top:1px solid var(--line);padding-top:8px;margin-top:6px"><b>Total</b><b style="font-size:22px">${eur(total(id))}</b></div></div>
+  ${c.length ? `<div class="row"><button class="b p" onclick="cobrar('Efectivo')">Cobrar efectivo</button><button class="b p" onclick="cobrar('Tarjeta')">Cobrar tarjeta</button></div>` : ''}`);
+}
+function sumar(pid, n) {
+  const id = mesaSel, p = PR.find(x => x.id == pid); M[id] = cons(id);
+  let i = M[id].find(x => x.pid == pid);
+  if (!i && n > 0) M[id].push(i = { pid, n: p.nombre, p: Number(p.precio), q: 0 });
+  if (i) { i.q += n; if (i.q <= 0) M[id] = M[id].filter(x => x !== i); }
+  guardaMesa(id); pintarMesa();
+}
+async function cobrar(forma) {
+  const id = mesaSel, items = cons(id), tot = total(id), v = { fecha: hoy(), hora: hora(), mesa: id, items: JSON.stringify(items), total: tot, forma };
+  v.id = (await api('guardar', 'ventas', v)).id; V.push(v); M[id] = []; guardaMesa(id);
+  modal(`<div class="ticket"><div style="text-align:center"><b>${NOM}</b><br>${fecha(v.fecha)} ${v.hora}<br>Mesa ${id}</div><hr>
+  ${items.map(i => `<div class="fl"><span>${i.q} x ${esc(i.n)}</span><span>${eur(i.p * i.q)}</span></div>`).join('')}<hr>
+  <div class="fl"><b>TOTAL</b><b>${eur(tot)}</b></div><div>Pago: ${forma}</div><div style="text-align:center;margin-top:8px">¡Gracias por su visita!</div></div>
+  <div class="row nop" style="margin-top:10px"><button class="b p" onclick="window.print()">Imprimir ticket</button><button class="b s" onclick="cerrar();pintar()">Listo</button></div>`);
+  mesaSel = null;
+}
+
+/* ===== RESERVAS ===== */
+let RF = '';
+function formReserva(id) {
+  const r = R.find(x => x.id == id) || { fecha: dia, hora: '21:00', personas: 2, mesa: '' }; RF = r.mesa || '';
+  modal(`<h3 style="margin-top:0">${id ? 'Editar reserva' : 'Nueva reserva'}</h3>
+  <div class="row"><div><label>Día</label><input id="r_d" type="date" value="${r.fecha}" onchange="filtroMesas('${id || ''}')"></div><div><label>Hora</label><input id="r_h" type="time" value="${r.hora}" step="900" onchange="filtroMesas('${id || ''}')"></div></div>
+  <div class="row"><div><label>Personas</label><input id="r_p" type="number" min="1" value="${esc(r.personas)}" oninput="filtroMesas('${id || ''}')"></div><div><label>Nombre</label><input id="r_n" value="${esc(r.nombre || '')}"></div></div>
+  <label>Mesas libres donde caben</label><div id="r_mesas"></div>
+  <label>Teléfono (con prefijo)</label><input id="r_t" type="tel" value="${esc(r.tel || '')}">
+  <div class="row"><button class="b p" onclick="guardarReserva('${id || ''}')">Guardar</button>${id ? `<button class="b s" onclick="borrarReserva('${id}')">Eliminar</button>` : ''}<button class="b s" onclick="cerrar()">Cerrar</button></div>`);
+  filtroMesas(id || '');
+}
+function filtroMesas(id) {
+  const f = r_d.value, h = r_h.value, n = Number(r_p.value) || 1;
+  const ocu = R.filter(x => x.fecha === f && x.id != id && h && Math.abs(tmin(x.hora) - tmin(h)) < 120).map(x => x.mesa), ok = [], no = [];
+  MESAS.forEach(m => { const c = cap(m.id); if (c < n) no.push(m.id + ' (caben ' + c + ')'); else if (ocu.includes(m.id)) no.push(m.id + ' (reservada)'); else ok.push(m); });
+  if (!ok.some(m => m.id === RF)) RF = '';
+  r_mesas.innerHTML = `<div class="slots">${ok.length ? ok.map(m => `<button class="${RF === m.id ? 'on' : ''}" onclick="RF='${m.id}';filtroMesas('${id}')">${m.id} · ${cap(m.id)} pers.</button>`).join('') : `<small style="color:var(--ocu)">No hay mesas libres para ${n} personas a esa hora.</small>`}</div>${no.length ? `<small style="color:var(--mut)">No disponibles: ${no.join(', ')}</small>` : ''}`;
+}
+async function guardarReserva(id) {
+  if (!r_n.value.trim()) return alert('Escribe el nombre');
+  if (!RF) return alert('Elige una mesa libre de la lista');
+  const r = { id: id || undefined, fecha: r_d.value, hora: r_h.value, nombre: r_n.value.trim(), personas: r_p.value, mesa: RF, tel: r_t.value.trim() };
+  r.id = (await api('guardar', 'reservas', r)).id;
+  const i = R.findIndex(x => x.id == r.id); if (i >= 0) R[i] = r; else R.push(r);
+  dia = r.fecha; mesCal = r.fecha.slice(0, 7); cerrar(); pintar();
+}
+async function borrarReserva(id) { await api('borrar', 'reservas', null, { id }); R = R.filter(r => r.id != id); cerrar(); pintar(); }
+function recRes(id) {
+  const r = R.find(x => x.id == id); if (!r.tel) return alert('Esta reserva no tiene teléfono. Añádelo en Editar.');
+  const t = MSGR.replace(/{nombre}/g, r.nombre).replace(/{fecha}/g, fecha(r.fecha)).replace(/{hora}/g, r.hora).replace(/{personas}/g, r.personas).replace(/{mesa}/g, r.mesa);
+  window.open('https://wa.me/' + r.tel.replace(/\D/g, '') + '?text=' + encodeURIComponent(t), '_blank');
+}
+async function guardarMsgR() { MSGR = m_r.value; await api('guardar', 'ajustes', { id: 'cfg', msgRes: MSGR }); alert('Mensaje guardado'); }
+
+/* ===== CARTA ===== */
+async function addProd() {
+  if (!pn.value.trim() || !pp.value) return alert('Pon nombre y precio');
+  const p = { nombre: pn.value.trim(), precio: pp.value }; p.id = (await api('guardar', 'productos', p)).id; PR.push(p); pintar();
+}
+async function delProd(id) { await api('borrar', 'productos', null, { id }); PR = PR.filter(p => p.id != id); pintar(); }
+
+/* ===== CIERRE DE CAJA (CSV que abre en Excel) ===== */
+function csv(tipo) {
+  const l = tipo === 'dia' ? V.filter(x => x.fecha === cDia) : V.filter(x => x.fecha.slice(0, 7) === cMes), nombre = tipo === 'dia' ? cDia : cMes;
+  const q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', L = [['Día', 'Hora', 'Mesa', 'Consumo', 'Forma de pago', 'Total €'].map(q).join(';')];
+  l.forEach(x => { let it = ''; try { it = JSON.parse(x.items).map(i => i.q + 'x ' + i.n).join(', '); } catch (e) {} L.push([fecha(x.fecha), x.hora, x.mesa, it, x.forma, String(Number(x.total).toFixed(2)).replace('.', ',')].map(q).join(';')); });
+  const t = f => l.filter(x => !f || x.forma === f).reduce((s, x) => s + Number(x.total), 0).toFixed(2).replace('.', ',');
+  L.push('', ['Total efectivo', t('Efectivo')].map(q).join(';'), ['Total tarjeta', t('Tarjeta')].map(q).join(';'), ['TOTAL', t()].map(q).join(';'));
+  const b = new Blob(['\ufeff' + L.join('\n')], { type: 'text/csv;charset=utf-8' }), u = URL.createObjectURL(b), a = document.createElement('a');
+  a.href = u; a.download = 'caja_' + nombre + '.csv'; a.click(); URL.revokeObjectURL(u);
+}
+iniciarLicencia();
+</script>
+</body>
+</html>

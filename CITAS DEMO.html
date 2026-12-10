@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Citas · Demo</title>
+<style>
+:root{--bg:#eaf0ee;--card:#fff;--ink:#1f2d2b;--mut:#62736f;--acc:#0f766e;--warn:#d97706;--mal:#b42318;--line:#d3ddda}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1816;--card:#18242a;--ink:#ecf2f1;--mut:#97aaa6;--acc:#2dd4bf;--line:#28393b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif;padding-bottom:60px}
+header{background:#12312e;color:#fff;padding:16px}
+header h1{margin:0 0 10px;font-size:20px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:760px;margin:auto}
+.nums b{display:block;font-size:34px;line-height:1;font-weight:800;color:#7ee0d2}.nums span{font-size:12px;opacity:.75}
+nav{display:flex;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:5}
+nav button{flex:1;padding:14px 2px;border:0;background:none;color:var(--mut);font:600 14px inherit;border-bottom:3px solid transparent}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+main{max-width:760px;margin:auto;padding:14px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid var(--line)}
+.fl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.b{border:0;border-radius:9px;padding:10px 14px;background:var(--ink);color:var(--bg);font:600 16px inherit}
+.b.p{background:var(--acc);color:#fff}.b.s{background:var(--line);color:var(--ink)}.b.g{background:#25a244;color:#fff}.b.sm{padding:7px 10px;font-size:14px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);margin:4px 0 10px;font:inherit}
+input[type=checkbox]{width:auto;margin:0}
+label{font-size:13px;color:var(--mut);font-weight:600}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal b{font-size:12px;color:var(--mut)}
+.cal button{aspect-ratio:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;font:600 14px inherit;position:relative}
+.cal button.sel{background:var(--ink);color:var(--bg)}.cal button.hoy{border:2px solid var(--acc)}
+.cal button.cerr{background:transparent;color:var(--mut);opacity:.55}
+.cal button i{position:absolute;right:3px;top:2px;font-size:10px;font-style:normal;background:var(--acc);color:#fff;border-radius:99px;padding:0 5px}
+.cal button u{position:absolute;left:4px;bottom:3px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.slots button{padding:8px 11px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;font:600 14px inherit}
+.slots button.on{background:var(--acc);color:#fff;border-color:var(--acc)}.slots button:disabled{opacity:.35;text-decoration:line-through}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;color:#fff;background:var(--mut)}
+.tag.atendida{background:var(--acc)}.tag.falto{background:var(--mal)}
+.hora{font-size:22px;font-weight:800;min-width:62px}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.modal>div{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+@media(min-width:600px){.modal{align-items:center}.modal>div{border-radius:16px}}
+.vacio{text-align:center;color:var(--mut);padding:24px 8px}
+.sem{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center}
+</style>
+</head>
+<body>
+<header><h1>Agenda de citas</h1>
+<div class="nums"><div><b id="n1">0</b><span>Citas hoy</span></div><div><b id="n2">0</b><span>Citas mañana</span></div><div><b id="n3">0</b><span>Atendidas hoy</span></div></div></header>
+<nav id="nav"></nav>
+<main id="v"></main>
+
+<script>
+/* ===== LICENCIA (ver bloque-licencia.js) ===== */
+const API = 'https://script.google.com/macros/s/AKfycbw_3GaOywiRX0874knDg2EstHBo_UhcYex0F-X9QhGl54JFR0iYJM6WmOZX2ONZDU7-/exec';
+const APP = 'citas';
+let CODIGO = ''; try { CODIGO = localStorage.getItem('lic_' + APP) || ''; } catch (e) {}
+const LOCAL = API.indexOf('PEGA') === 0, DB = {};
+
+async function api(accion, tabla, fila, extra) {
+  if (LOCAL) { // modo prueba sin servidor
+    DB[tabla] = DB[tabla] || [];
+    if (accion === 'listar') return { ok: true, datos: DB[tabla] };
+    if (accion === 'guardar') {
+      fila.id = fila.id || Math.random().toString(36).slice(2, 10);
+      const i = DB[tabla].findIndex(r => r.id == fila.id);
+      if (i >= 0) Object.assign(DB[tabla][i], fila); else DB[tabla].push(Object.assign({}, fila));
+      return { ok: true, id: fila.id };
+    }
+    if (accion === 'borrar') { DB[tabla] = DB[tabla].filter(r => r.id != extra.id); return { ok: true }; }
+    return { ok: true };
+  }
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ accion, app: APP, codigo: CODIGO, tabla, fila }, extra || {})) });
+  const j = await r.json();
+  if (!j.ok && /vencid|revocad|válido|otra app/i.test(j.msg || '')) pantallaCodigo(j.msg);
+  return j;
+}
+function pantallaCodigo(aviso) {
+  let o = document.getElementById('lic');
+  if (!o) {
+    o = document.createElement('div'); o.id = 'lic';
+    o.style.cssText = 'position:fixed;inset:0;background:#12312e;color:#fff;z-index:999;display:flex;align-items:center;justify-content:center;padding:20px';
+    o.innerHTML = '<div style="max-width:320px;width:100%;text-align:center"><h2>Activa tu demo</h2><p style="opacity:.7">Escribe el código que te enviamos</p><input id="lc" placeholder="CÓDIGO" style="text-align:center;text-transform:uppercase;font-size:18px"><button class="b p" id="lb" style="width:100%">Entrar</button><p id="lm" style="color:#f5b5ad;min-height:20px"></p></div>';
+    document.body.appendChild(o);
+    document.getElementById('lb').onclick = async () => {
+      CODIGO = document.getElementById('lc').value.trim().toUpperCase();
+      lm.textContent = 'Comprobando...';
+      try {
+        const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ accion: 'validar', app: APP, codigo: CODIGO }) })).json();
+        if (j.ok) { try { localStorage.setItem('lic_' + APP, CODIGO); } catch (e) {} o.remove(); arrancar(); } else lm.textContent = j.msg;
+      } catch (e) { lm.textContent = 'Sin conexión'; }
+    };
+  }
+  if (aviso) document.getElementById('lm').textContent = aviso;
+}
+async function iniciarLicencia() {
+  if (LOCAL) return arrancar();
+  if (!CODIGO) return pantallaCodigo();
+  try {
+    const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ accion: 'validar', app: APP, codigo: CODIGO }) })).json();
+    j.ok ? arrancar() : pantallaCodigo(j.msg);
+  } catch (e) { pantallaCodigo('Sin conexión'); }
+}
+
+/* ===== UTILIDADES ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const loc = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString();
+const hoy = () => loc().slice(0, 10), ahora = () => loc().slice(11, 16);
+const fecha = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '-';
+const mas = n => { const d = new Date(hoy() + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const min = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const CFG0 = {
+  dur: 30,
+  msgRec: 'Hola {nombre}, te recordamos tu cita el {fecha} a las {hora} ({servicio}). Si no puedes venir, avísanos por favor.',
+  msgAtr: 'Hola {nombre}, tu cita de las {hora} ya ha pasado y no te hemos visto. ¿Todo bien? Si quieres, la reagendamos.',
+  semana: [0, 1, 2, 3, 4, 5, 6].map(i => ({ on: i > 0 && i < 6, desde: '09:00', hasta: '18:00' }))
+};
+let C = [], D = {}, CFG = JSON.parse(JSON.stringify(CFG0)), tab = 'agenda', dia = hoy(), mesCal = hoy().slice(0, 7);
+
+/* ===== DATOS ===== */
+async function arrancar() {
+  const [c, d, a] = await Promise.all(['citas', 'dias', 'ajustes'].map(t => api('listar', t)));
+  C = c.datos || []; (d.datos || []).forEach(x => D[x.id] = x);
+  const g = (a.datos || []).find(x => x.id === 'cfg');
+  if (g) { CFG.dur = Number(g.dur) || 30; CFG.msgRec = g.msgRec; CFG.msgAtr = g.msgAtr; try { CFG.semana = JSON.parse(g.semana); } catch (e) {} }
+  pintar();
+}
+const hDia = f => {
+  const e = D[f]; if (e) return { on: String(e.abierto) === '1', desde: e.desde, hasta: e.hasta };
+  return CFG.semana[new Date(f + 'T12:00:00').getDay()];
+};
+const activas = f => C.filter(c => c.fecha === f && c.estado !== 'falto');
+function slots(f) {
+  const h = hDia(f); if (!h.on) return []; const r = [];
+  for (let t = min(h.desde); t + CFG.dur <= min(h.hasta); t += CFG.dur) r.push(hm(t)); return r;
+}
+
+/* ===== VISTAS ===== */
+function pintar() {
+  n1.textContent = activas(hoy()).length; n2.textContent = activas(mas(1)).length;
+  n3.textContent = C.filter(c => c.estado === 'atendida' && c.fecha === hoy()).length;
+  nav.innerHTML = [['agenda', 'Agenda'], ['horario', 'Mi horario'], ['mensajes', 'Mensajes']].map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';pintar()">${n}</button>`).join('');
+  v.innerHTML = { agenda: vAgenda, horario: vHorario, mensajes: vMensajes }[tab]();
+}
+function calendario(modo) {
+  const [y, mo] = mesCal.split('-').map(Number), pri = (new Date(y, mo - 1, 1).getDay() + 6) % 7, dm = new Date(y, mo, 0).getDate();
+  let c = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<b>${d}</b>`).join('') + '<span></span>'.repeat(pri);
+  for (let d = 1; d <= dm; d++) {
+    const f = mesCal + '-' + String(d).padStart(2, '0'), n = activas(f).length;
+    c += `<button class="${modo === 'agenda' && f === dia ? 'sel' : ''} ${f === hoy() ? 'hoy' : ''} ${hDia(f).on ? '' : 'cerr'}" onclick="${modo === 'agenda' ? `dia='${f}';pintar()` : `editarDia('${f}')`}">${d}${modo === 'agenda' && n ? `<i>${n}</i>` : ''}${D[f] ? '<u></u>' : ''}</button>`;
+  }
+  return `<div class="fl" style="margin-bottom:8px"><button class="b s sm" onclick="movMes(-1)">‹</button><b>${mesCal}</b><button class="b s sm" onclick="movMes(1)">›</button></div><div class="cal">${c}</div>`;
+}
+function movMes(n) { const d = new Date(mesCal + '-01T12:00:00'); d.setMonth(d.getMonth() + n); mesCal = d.toISOString().slice(0, 7); pintar(); }
+function vAgenda() {
+  const l = C.filter(c => c.fecha === dia).sort((a, b) => a.hora < b.hora ? -1 : 1), h = hDia(dia);
+  const lib = slots(dia).filter(s => !activas(dia).some(c => c.hora === s)).length;
+  return calendario('agenda') + `<div class="fl" style="margin:14px 0 4px"><b>${DIAS[new Date(dia + 'T12:00:00').getDay()]} ${fecha(dia)}</b><button class="b p sm" onclick="formCita()">+ Cita</button></div>
+  <small style="color:var(--mut);display:block;margin-bottom:8px">${h.on ? `Trabajas de ${h.desde} a ${h.hasta} · ${lib} huecos libres · ${l.filter(c => c.estado === 'atendida').length} atendidas` : 'Día sin trabajo'}</small>`
+    + (l.length ? l.map(tarjeta).join('') : '<div class="vacio">No hay citas este día.</div>');
+}
+function tarjeta(c) {
+  const ok = c.estado === 'atendida', no = c.estado === 'falto', tarde = c.fecha === hoy() && c.hora < ahora() && !ok && !no;
+  return `<div class="card" style="${no ? 'opacity:.6' : ''}"><div class="fl"><div class="hora" style="${no ? 'text-decoration:line-through' : ''}">${esc(c.hora)}</div><div style="flex:1;min-width:0"><b>${esc(c.nombre)}</b><br><small style="color:var(--mut)">${esc(c.servicio || 'Cita')}${c.tel ? ' · ' + esc(c.tel) : ''}</small></div>${ok ? '<span class="tag atendida">✓ Atendida</span>' : no ? '<span class="tag falto">✗ No vino</span>' : ''}</div>
+  <div class="row" style="margin-top:10px;flex-wrap:wrap">${!ok && !no ? `<button class="b p sm" onclick="marcar('${c.id}','atendida')">✓ Atendida</button><button class="b s sm" onclick="marcar('${c.id}','falto')">✗ No vino</button><button class="b g sm" onclick="wa('${c.id}','msgRec')">Recordar</button>` : ''}${tarde ? `<button class="b p sm" onclick="wa('${c.id}','msgAtr')">Aviso de retraso</button>` : ''}${no ? `<button class="b p sm" onclick="formCita('','${c.id}')">Nueva cita</button>` : ''}<button class="b s sm" onclick="formCita('${c.id}')">Editar</button></div></div>`;
+}
+async function marcar(id, e) { const c = C.find(x => x.id == id); c.estado = e; await api('guardar', 'citas', { id, estado: e }); pintar(); }
+function vHorario() {
+  const orden = [1, 2, 3, 4, 5, 6, 0];
+  return `<div class="card"><b>Horario semanal</b><div style="margin-top:8px">${orden.map(i => { const s = CFG.semana[i]; return `<div class="sem" style="margin-bottom:6px"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="wo${i}" ${s.on ? 'checked' : ''}>${DIAS[i].slice(0, 3)}</label><input type="time" id="wd${i}" value="${s.desde}" style="margin:0"><input type="time" id="wh${i}" value="${s.hasta}" style="margin:0"></div>`; }).join('')}</div>
+  <label>Duración de cada cita</label><select id="dur">${[15, 20, 30, 45, 60, 90].map(n => `<option ${CFG.dur === n ? 'selected' : ''} value="${n}">${n} min</option>`).join('')}</select>
+  <button class="b p" style="width:100%" onclick="guardarCfg('horario')">Guardar horario</button></div>
+  <div class="card"><b>Ajustar días de este mes</b><br><small style="color:var(--mut)">Toca un día para cerrarlo o cambiar su horario. Los días con punto naranja tienen cambios.</small><div style="margin-top:10px">${calendario('horario')}</div></div>`;
+}
+function vMensajes() {
+  return `<div class="card"><label>Mensaje de recordatorio de cita</label><textarea id="m1" rows="4">${esc(CFG.msgRec)}</textarea>
+  <label>Mensaje de retraso (cliente que no llegó)</label><textarea id="m2" rows="4">${esc(CFG.msgAtr)}</textarea>
+  <small style="color:var(--mut)">Usa {nombre}, {fecha}, {hora} y {servicio}. El teléfono del cliente debe llevar prefijo, por ejemplo 34600111222.</small>
+  <button class="b p" style="width:100%;margin-top:12px" onclick="guardarCfg('mensajes')">Guardar mensajes</button></div>`;
+}
+
+/* ===== CONFIGURACIÓN ===== */
+async function guardarCfg(que) {
+  if (que === 'horario') {
+    CFG.dur = Number(dur.value);
+    for (let i = 0; i < 7; i++) CFG.semana[i] = { on: $('wo' + i).checked, desde: $('wd' + i).value || '09:00', hasta: $('wh' + i).value || '18:00' };
+  } else { CFG.msgRec = m1.value; CFG.msgAtr = m2.value; }
+  await api('guardar', 'ajustes', { id: 'cfg', dur: CFG.dur, msgRec: CFG.msgRec, msgAtr: CFG.msgAtr, semana: JSON.stringify(CFG.semana) });
+  alert('Guardado'); pintar();
+}
+function modal(h) { cerrar(); const m = document.createElement('div'); m.className = 'modal'; m.id = 'mod'; m.innerHTML = '<div>' + h + '</div>'; m.onclick = e => { if (e.target === m) cerrar(); }; document.body.appendChild(m); }
+function cerrar() { const m = $('mod'); if (m) m.remove(); }
+function editarDia(f) {
+  const h = hDia(f);
+  modal(`<h3 style="margin-top:0">${DIAS[new Date(f + 'T12:00:00').getDay()]} ${fecha(f)}</h3><label>Ese día</label><select id="e_a"><option value="1" ${h.on ? 'selected' : ''}>Trabajo</option><option value="0" ${h.on ? '' : 'selected'}>No trabajo</option></select>
+  <div class="row"><div><label>Desde</label><input type="time" id="e_d" value="${h.desde}"></div><div><label>Hasta</label><input type="time" id="e_h" value="${h.hasta}"></div></div>
+  <div class="row"><button class="b p" onclick="guardarDia('${f}')">Guardar</button>${D[f] ? `<button class="b s" onclick="normalDia('${f}')">Horario normal</button>` : ''}<button class="b s" onclick="cerrar()">Cerrar</button></div>`);
+}
+async function guardarDia(f) { D[f] = { id: f, abierto: e_a.value, desde: e_d.value, hasta: e_h.value }; await api('guardar', 'dias', D[f]); cerrar(); pintar(); }
+async function normalDia(f) { delete D[f]; await api('borrar', 'dias', null, { id: f }); cerrar(); pintar(); }
+
+/* ===== CITAS ===== */
+function formCita(id, desdeId) {
+  const b = C.find(x => x.id == desdeId) || {}, c = C.find(x => x.id == id) || { fecha: dia, hora: '', estado: 'pendiente', nombre: b.nombre, tel: b.tel, servicio: b.servicio };
+  const es = [['pendiente', 'Pendiente'], ['atendida', '✓ Atendida'], ['falto', '✗ No vino']].map(([k, t]) => `<option value="${k}" ${c.estado === k ? 'selected' : ''}>${t}</option>`).join('');
+  modal(`<h3 style="margin-top:0">${id ? 'Editar cita' : 'Nueva cita'}</h3><label>Día</label><input type="date" id="c_f" value="${c.fecha}" onchange="chips('${id || ''}')">
+  <label>Elige un hueco</label><div class="slots" id="sl"></div><label>Hora (también puedes escribirla)</label><input type="time" id="c_h" value="${c.hora}" step="300" oninput="chips('${id || ''}')">
+  <label>Nombre</label><input id="c_n" value="${esc(c.nombre || '')}"><div class="row"><div><label>Teléfono (con prefijo)</label><input id="c_t" type="tel" value="${esc(c.tel || '')}"></div><div><label>Servicio</label><input id="c_s" value="${esc(c.servicio || '')}"></div></div>
+  <label>Notas</label><input id="c_o" value="${esc(c.notas || '')}"><label>Estado</label><select id="c_e">${es}</select>
+  <div class="row"><button class="b p" onclick="guardarCita('${id || ''}')">Guardar</button>${id ? `<button class="b s" onclick="borrarCita('${id}')">Eliminar</button>` : ''}<button class="b s" onclick="cerrar()">Cerrar</button></div>`);
+  chips(id || '');
+}
+function chips(id) {
+  const f = c_f.value, ocu = activas(f).filter(c => c.id != id).map(c => c.hora);
+  const l = slots(f); sl.innerHTML = l.length ? l.map(s => `<button class="${c_h.value === s ? 'on' : ''}" ${ocu.includes(s) || (f === hoy() && s < ahora()) ? 'disabled' : ''} onclick="c_h.value='${s}';chips('${id}')">${s}</button>`).join('') : '<small style="color:var(--mut)">Ese día no trabajas. Puedes poner una hora a mano.</small>';
+}
+async function guardarCita(id) {
+  if (!c_n.value.trim() || !c_h.value) return alert('Pon el nombre y la hora');
+  const o = activas(c_f.value).find(c => c.hora === c_h.value && c.id != id);
+  if (o && c_e.value !== 'falto') return alert('Ya hay una cita a esa hora: ' + o.nombre);
+  const c = { id: id || undefined, fecha: c_f.value, hora: c_h.value, nombre: c_n.value.trim(), tel: c_t.value.trim(), servicio: c_s.value, notas: c_o.value, estado: c_e.value };
+  c.id = (await api('guardar', 'citas', c)).id;
+  const i = C.findIndex(x => x.id == c.id); if (i >= 0) C[i] = c; else C.push(c);
+  dia = c.fecha; mesCal = c.fecha.slice(0, 7); cerrar(); pintar();
+}
+async function borrarCita(id) { await api('borrar', 'citas', null, { id }); C = C.filter(c => c.id != id); cerrar(); pintar(); }
+function wa(id, tipo) {
+  const c = C.find(x => x.id == id); if (!c.tel) return alert('Esta cita no tiene teléfono. Añádelo en Editar.');
+  const t = CFG[tipo].replace(/{nombre}/g, c.nombre).replace(/{fecha}/g, fecha(c.fecha)).replace(/{hora}/g, c.hora).replace(/{servicio}/g, c.servicio || 'cita');
+  window.open('https://wa.me/' + c.tel.replace(/\D/g, '') + '?text=' + encodeURIComponent(t), '_blank');
+}
+iniciarLicencia();
+</script>
+</body>
+</html>

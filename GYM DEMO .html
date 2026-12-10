@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gimnasio · Demo</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#16213a;--mut:#667085;--acc:#e4572e;--ok:#1f8a70;--mal:#c1121f;--line:#dfe3e8}
+@media (prefers-color-scheme:dark){:root{--bg:#10151f;--card:#1a2233;--ink:#eef1f6;--mut:#9aa6bb;--line:#2a3550}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif;padding-bottom:80px}
+header{background:#16213a;color:#fff;padding:18px 16px 14px}
+header h1{margin:0 0 12px;font-size:20px;font-weight:700}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:760px;margin:auto}
+.nums div{text-align:center}
+.nums b{display:block;font-size:34px;line-height:1;font-weight:800}
+.nums span{font-size:12px;opacity:.75}
+.nums .a b{color:#5fd3b3}.nums .m b{color:#ff8b78}
+nav{display:flex;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:5;max-width:100%}
+nav button{flex:1;padding:14px 4px;border:0;background:none;color:var(--mut);font:600 14px inherit;border-bottom:3px solid transparent}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+main{max-width:760px;margin:auto;padding:14px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center;border:1px solid var(--line)}
+.card .t{flex:1;min-width:0}.card b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card small{color:var(--mut)}
+.foto{width:48px;height:48px;border-radius:50%;background:var(--line) center/cover;flex:none}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;color:#fff;background:var(--ok)}
+.tag.atrasada{background:var(--mal)}.tag.baja{background:var(--mut)}
+button.b,input,select,textarea{font:inherit}
+.b{border:0;border-radius:9px;padding:10px 14px;background:var(--ink);color:var(--bg);font-weight:600}
+.b.p{background:var(--acc);color:#fff}.b.s{background:var(--line);color:var(--ink)}.b.g{background:#25a244;color:#fff}
+.b.sm{padding:7px 10px;font-size:14px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);margin:4px 0 10px}
+label{font-size:13px;color:var(--mut);font-weight:600}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:99px;font-weight:600}
+.chips button.on{background:var(--ink);color:var(--bg)}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.modal>div{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+@media(min-width:600px){.modal{align-items:center}.modal>div{border-radius:16px}}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+.vacio{text-align:center;color:var(--mut);padding:30px 10px}
+video{width:100%;border-radius:10px;background:#000}
+</style>
+</head>
+<body>
+<header>
+  <h1>Gimnasio</h1>
+  <div class="nums">
+    <div><b id="n1">0</b><span>Registrados</span></div>
+    <div class="a"><b id="n2">0</b><span>Al día</span></div>
+    <div class="m"><b id="n3">0</b><span>Atrasados</span></div>
+    <div><b id="n4">0</b><span>Bajas</span></div>
+  </div>
+</header>
+<nav id="nav"></nav>
+<main id="v"></main>
+
+<script>
+/* ===== LICENCIA (ver bloque-licencia.js) ===== */
+const API = 'https://script.google.com/macros/s/AKfycbw_3GaOywiRX0874knDg2EstHBo_UhcYex0F-X9QhGl54JFR0iYJM6WmOZX2ONZDU7-/exec';
+const APP = 'gym';
+let CODIGO = ''; try { CODIGO = localStorage.getItem('lic_' + APP) || ''; } catch (e) {}
+const LOCAL = API.indexOf('PEGA') === 0, DB = {};
+
+async function api(accion, tabla, fila, extra) {
+  if (LOCAL) { // modo prueba sin servidor
+    DB[tabla] = DB[tabla] || [];
+    if (accion === 'listar') return { ok: true, datos: DB[tabla] };
+    if (accion === 'guardar') {
+      fila.id = fila.id || Math.random().toString(36).slice(2, 10);
+      const i = DB[tabla].findIndex(r => r.id == fila.id);
+      if (i >= 0) DB[tabla][i] = Object.assign(DB[tabla][i], fila); else DB[tabla].push(Object.assign({}, fila));
+      return { ok: true, id: fila.id };
+    }
+    if (accion === 'borrar') { DB[tabla] = DB[tabla].filter(r => r.id != extra.id); return { ok: true }; }
+    if (accion === 'foto') return { ok: true, url: 'data:image/jpeg;base64,' + extra.base64 };
+    return { ok: true };
+  }
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ accion, app: APP, codigo: CODIGO, tabla, fila }, extra || {})) });
+  const j = await r.json();
+  if (!j.ok && /vencid|revocad|válido|otra app/i.test(j.msg || '')) pantallaCodigo(j.msg);
+  return j;
+}
+function pantallaCodigo(aviso) {
+  let o = document.getElementById('lic');
+  if (!o) {
+    o = document.createElement('div'); o.id = 'lic';
+    o.style.cssText = 'position:fixed;inset:0;background:#16213a;color:#fff;z-index:999;display:flex;align-items:center;justify-content:center;padding:20px';
+    o.innerHTML = '<div style="max-width:320px;width:100%;text-align:center"><h2>Activa tu demo</h2><p style="opacity:.7">Escribe el código que te enviamos</p><input id="lc" placeholder="CÓDIGO" style="text-align:center;text-transform:uppercase;font-size:18px"><button class="b p" id="lb" style="width:100%">Entrar</button><p id="lm" style="color:#ff8b78;min-height:20px"></p></div>';
+    document.body.appendChild(o);
+    document.getElementById('lb').onclick = async () => {
+      CODIGO = document.getElementById('lc').value.trim().toUpperCase();
+      lm.textContent = 'Comprobando...';
+      try {
+        const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ accion: 'validar', app: APP, codigo: CODIGO }) })).json();
+        if (j.ok) { try { localStorage.setItem('lic_' + APP, CODIGO); } catch (e) {} o.remove(); arrancar(); } else lm.textContent = j.msg;
+      } catch (e) { lm.textContent = 'Sin conexión'; }
+    };
+  }
+  if (aviso) document.getElementById('lm').textContent = aviso;
+}
+async function iniciarLicencia() {
+  if (LOCAL) return arrancar();
+  if (!CODIGO) return pantallaCodigo();
+  try {
+    const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ accion: 'validar', app: APP, codigo: CODIGO }) })).json();
+    j.ok ? arrancar() : pantallaCodigo(j.msg);
+  } catch (e) { pantallaCodigo('Sin conexión'); }
+}
+
+/* ===== UTILIDADES ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hoy = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const prox1 = s => { const d = new Date(s + 'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 10); };
+const masMes = s => { const d = new Date(s + 'T12:00:00'); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 10); };
+const fecha = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '-';
+const MSG0 = 'Hola {nombre}, te recordamos que tu cuota de {importe}€ venció el {fecha}. ¡Te esperamos en el gym!';
+const MSGC0 = '¡Feliz cumpleaños, {nombre}! Todo el equipo del gym te desea un gran día. ¡Hoy toca entrenar con ganas!';
+const VEC = ['1', '2', '3', 'Libre'];
+const MSGP0 = 'Hola {nombre}, hemos recibido tu pago de {importe}€ ({forma}). Tu próximo cobro es el {vence}. ¡Gracias!';
+let A = [], P = [], MS = { r: MSG0, c: MSGC0, p: MSGP0 }, ULT = null, vista = 'alumnos', filtro = 'todos', buscar = '', mes = hoy().slice(0, 7), fotoTmp = '';
+const act = a => a.actividad ? esc(a.actividad) + ' · ' + (a.veces === 'Libre' ? 'Libre' : esc(a.veces) + 'x/sem') + ' · ' : '';
+const est = a => a.baja ? 'baja' : (a.vence < hoy() ? 'atrasada' : 'activa');
+
+/* ===== DATOS ===== */
+async function arrancar() {
+  const [a, p, s] = await Promise.all([api('listar', 'alumnos'), api('listar', 'pagos'), api('listar', 'ajustes')]);
+  A = a.datos || []; P = p.datos || [];
+  const m = (s.datos || []).find(x => x.id === 'cfg'); if (m) MS = { r: m.r || MSG0, c: m.c || MSGC0, p: m.p || MSGP0 };
+  pintar();
+}
+
+/* ===== VISTAS ===== */
+function pintar() {
+  const act = A.filter(a => est(a) === 'activa').length, atr = A.filter(a => est(a) === 'atrasada').length, baj = A.filter(a => a.baja).length;
+  n1.textContent = A.length - baj; n2.textContent = act; n3.textContent = atr; n4.textContent = baj;
+  nav.innerHTML = [['alumnos', 'Alumnos'], ['cuotas', 'Cuotas'], ['mes', 'Mes'], ['ajustes', 'Ajustes']]
+    .map(([k, t]) => `<button class="${vista === k ? 'on' : ''}" onclick="vista='${k}';pintar()">${t}</button>`).join('');
+  v.innerHTML = { alumnos: vAlumnos, cuotas: vCuotas, mes: vMes, ajustes: vAjustes }[vista]();
+}
+function fila(a, extra) {
+  const e = est(a);
+  return `<div class="card"><div class="foto" style="${a.foto ? `background-image:url('${esc(a.foto)}')` : ''}"></div>
+  <div class="t"><b>${esc(a.nombre)}</b><small>${act(a)}Próximo cobro ${fecha(a.vence)} · ${esc(a.importe)}€ · ${esc(a.forma || '')}</small></div>
+  ${extra}<span class="tag ${e}">${e === 'activa' ? 'Al día' : e === 'atrasada' ? 'Atrasada' : 'Baja'}</span></div>`;
+}
+function vAlumnos() {
+  const l = A.filter(a => a.nombre.toLowerCase().includes(buscar.toLowerCase()));
+  const cu = A.filter(a => !a.baja && a.nace && a.nace.slice(5, 10) === hoy().slice(5));
+  const ban = cu.map(a => `<div class="card" style="border-color:var(--acc)"><div class="t"><b>Hoy cumple años ${esc(a.nombre)}</b><small>Envíale una felicitación</small></div><button class="b g sm" onclick="felicitar('${a.id}')">Felicitar</button></div>`).join('');
+  return ban + `<div class="row"><input placeholder="Buscar alumno" value="${esc(buscar)}" oninput="buscar=this.value;pintar();this.focus()"><button class="b p" style="flex:none;margin:4px 0 10px" onclick="formAlumno()">+ Nuevo</button></div>`
+    + (l.length ? l.map(a => `<div onclick="formAlumno('${a.id}')">${fila(a, '')}</div>`).join('') : '<div class="vacio">Aún no hay alumnos. Pulsa “+ Nuevo” para registrar el primero.</div>');
+}
+function vCuotas() {
+  const f = { todos: a => !a.baja, activa: a => est(a) === 'activa', atrasada: a => est(a) === 'atrasada' }[filtro];
+  const l = A.filter(f).sort((x, y) => x.vence < y.vence ? -1 : 1);
+  return `<div class="chips">${[['todos', 'Todos'], ['activa', 'Al día'], ['atrasada', 'Atrasados']].map(([k, t]) => `<button class="${filtro === k ? 'on' : ''}" onclick="filtro='${k}';pintar()">${t}</button>`).join('')}</div>`
+    + (l.length ? l.map(a => fila(a, `<div style="display:grid;gap:5px"><button class="b p sm" onclick="cobrar('${a.id}')">Cobrar</button><button class="b g sm" onclick="recordar('${a.id}')">Recordar</button></div>`)).join('') : '<div class="vacio">No hay alumnos en este filtro.</div>');
+}
+function vMes() {
+  const pg = P.filter(p => p.fecha.slice(0, 7) === mes), al = A.filter(a => (a.alta || '').slice(0, 7) === mes), ba = A.filter(a => (a.baja || '').slice(0, 7) === mes);
+  const tot = f => pg.filter(p => !f || p.forma === f).reduce((s, p) => s + Number(p.importe), 0);
+  return `<label>Mes</label><input type="month" value="${mes}" onchange="mes=this.value;pintar()">
+  <div class="card" style="display:block"><table>
+  <tr><td>Altas</td><td><b>${al.length}</b></td><td>Bajas</td><td><b>${ba.length}</b></td></tr>
+  <tr><td>Bizum</td><td>${tot('Bizum')}€</td><td>Efectivo</td><td>${tot('Efectivo')}€</td></tr>
+  <tr><td>Tarjeta</td><td>${tot('Tarjeta')}€</td><td><b>Total</b></td><td><b>${tot()}€</b></td></tr><tr><td>Matrículas y extras</td><td>${pg.reduce((t, p) => t + Number(p.extra || 0), 0)}€</td><td></td><td></td></tr></table></div>
+  <button class="b p" style="width:100%;margin-bottom:12px" onclick="descargar()">Descargar hoja del mes (Excel)</button>
+  <div class="card" style="display:block"><b>Cobros del mes</b>${pg.length ? `<table>${pg.map(p => `<tr><td>${fecha(p.fecha)}</td><td>${esc(p.nombre)}</td><td>${esc(p.forma)}${Number(p.extra) > 0 ? ' · ' + esc(p.concepto) : ''}</td><td>${esc(p.importe)}€</td></tr>`).join('')}</table>` : '<div class="vacio">Sin cobros este mes.</div>'}</div>`;
+}
+function vAjustes() {
+  return `<label>Aviso de cuota vencida</label><textarea id="m_r" rows="3">${esc(MS.r)}</textarea>
+  <label>Felicitación de cumpleaños</label><textarea id="m_c" rows="3">${esc(MS.c)}</textarea>
+  <label>Aviso de pago recibido</label><textarea id="m_p" rows="3">${esc(MS.p)}</textarea>
+  <small style="color:var(--mut)">Puedes usar {nombre}, {importe}, {forma}, {fecha} y {vence}. El teléfono del alumno debe llevar prefijo, por ejemplo 34600111222.</small>
+  <button class="b p" style="width:100%;margin-top:12px" onclick="guardarMsg()">Guardar mensajes</button>`;
+}
+
+/* ===== MODALES ===== */
+function modal(h) { cerrar(); const m = document.createElement('div'); m.className = 'modal'; m.id = 'mod'; m.innerHTML = '<div>' + h + '</div>'; m.onclick = e => { if (e.target === m) cerrar(); }; document.body.appendChild(m); }
+function cerrar() { if (window.stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } const m = $('mod'); if (m) m.remove(); }
+
+function formAlumno(id) {
+  const a = A.find(x => x.id == id) || { alta: hoy(), vence: prox1(hoy()), importe: 30, forma: 'Efectivo' }; fotoTmp = '';
+  const op = ['Efectivo', 'Bizum', 'Tarjeta'].map(f => `<option ${a.forma === f ? 'selected' : ''}>${f}</option>`).join('');
+  const usadas = [...new Set(A.map(x => x.actividad).filter(Boolean))], opVe = VEC.map(n => `<option value="${n}" ${a.veces === n ? 'selected' : ''}>${n === 'Libre' ? 'Libre (sin límite)' : n + ' por semana'}</option>`).join('');
+  modal(`<h3 style="margin-top:0">${id ? 'Ficha del alumno' : 'Nuevo alumno'}</h3>
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="foto" id="fp" style="width:72px;height:72px;${a.foto ? `background-image:url('${esc(a.foto)}')` : ''}"></div>
+  <label class="b s sm">Foto<input type="file" accept="image/*" capture="environment" hidden onchange="leerFoto(this.files[0])"></label>
+  <button class="b s sm" onclick="abrirCam()">Cámara</button></div><div id="cam"></div>
+  <label>Nombre</label><input id="f_n" value="${esc(a.nombre || '')}">
+  <label>Teléfono (con prefijo)</label><input id="f_t" type="tel" value="${esc(a.tel || '')}">
+  <label>Fecha de nacimiento (para felicitarle)</label><input id="f_nc" type="date" value="${esc(a.nace || '')}">
+  <div class="row"><div><label>Actividad</label><input id="f_ac" list="acts" placeholder="Ej. Boxeo, Yoga..." value="${esc(a.actividad || '')}"><datalist id="acts">${usadas.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div><div><label>Veces por semana</label><select id="f_ve">${opVe}</select></div></div>
+  <div class="row"><div><label>Cuota (€)</label><input id="f_i" type="number" value="${esc(a.importe)}"></div><div><label>Forma de pago</label><select id="f_f">${op}</select></div></div>
+  <div class="row"><div><label>Alta</label><input id="f_a" type="date" value="${esc(a.alta)}" ${id ? '' : 'onchange="f_v.value=prox1(this.value)"'}></div><div><label>Próximo cobro (día 1)</label><input id="f_v" type="date" value="${esc(a.vence)}"></div></div>
+  ${id ? '' : '<label>Matrícula (€, si la hay)</label><input id="f_m" type="number" value="0"><label><input type="checkbox" id="f_c" checked style="width:auto"> Registrar el primer pago ahora</label>'}
+  <div class="row" style="margin-top:12px"><button class="b p" onclick="guardarAlumno('${id || ''}')">Guardar</button>
+  ${id ? `<button class="b s" onclick="baja('${id}')">${a.baja ? 'Reactivar' : 'Dar de baja'}</button>` : ''}${id && a.baja ? `<button class="b s" style="color:var(--mal)" onclick="eliminar('${id}')">Eliminar</button>` : ''}<button class="b s" onclick="cerrar()">Cerrar</button></div>`);
+}
+function reducir(src, cb) {
+  const im = new Image(); im.onload = () => { const k = Math.min(1, 480 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', .7)); }; im.src = src;
+}
+function ponerFoto(d) { fotoTmp = d; $('fp').style.backgroundImage = `url('${d}')`; }
+function leerFoto(f) { if (!f) return; const r = new FileReader(); r.onload = () => reducir(r.result, ponerFoto); r.readAsDataURL(f); }
+async function abrirCam() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    $('cam').innerHTML = '<video id="vid" autoplay playsinline></video><button class="b p" style="width:100%;margin:8px 0" onclick="capturar()">Tomar foto</button>';
+    $('vid').srcObject = stream;
+  } catch (e) { $('cam').innerHTML = '<p style="color:var(--mal)">No se pudo abrir la cámara. Revisa los permisos o usa el botón Foto.</p>'; }
+}
+function capturar() {
+  const vd = $('vid'), c = document.createElement('canvas'); c.width = vd.videoWidth; c.height = vd.videoHeight; c.getContext('2d').drawImage(vd, 0, 0);
+  reducir(c.toDataURL('image/jpeg'), d => { ponerFoto(d); stream.getTracks().forEach(t => t.stop()); stream = null; $('cam').innerHTML = ''; });
+}
+async function guardarAlumno(id) {
+  if (!f_n.value.trim()) return alert('Escribe el nombre');
+  const a = { id: id || undefined, nombre: f_n.value.trim(), tel: f_t.value.trim(), nace: f_nc.value, actividad: f_ac.value.trim(), veces: f_ve.value, importe: f_i.value, forma: f_f.value, alta: f_a.value, vence: f_v.value };
+  if (!id) a.baja = '';
+  if (fotoTmp) { const r = await api('foto', null, null, { base64: fotoTmp.split(',')[1] }); if (r.ok) a.foto = r.url; }
+  const r = await api('guardar', 'alumnos', a); if (!r.ok) return alert(r.msg);
+  a.id = r.id; const i = A.findIndex(x => x.id == a.id);
+  if (i >= 0) Object.assign(A[i], a); else { A.push(a); if (f_c && f_c.checked) await registrarPago(a, { cuota: Number(a.importe) || 0, extra: Number(f_m.value) || 0, concepto: 'Matrícula', renovar: false }); }
+  cerrar(); pintar();
+}
+async function eliminar(id) {
+  const a = A.find(x => x.id == id);
+  if (!a || !a.baja) return;
+  if (!confirm('¿Eliminar a ' + a.nombre + ' para siempre? Sus cobros anteriores se mantienen en la hoja del mes.')) return;
+  await api('borrar', 'alumnos', null, { id }); A = A.filter(x => x.id != id); cerrar(); pintar();
+}
+async function baja(id) {
+  const a = A.find(x => x.id == id); a.baja = a.baja ? '' : hoy();
+  await api('guardar', 'alumnos', { id, baja: a.baja }); cerrar(); pintar();
+}
+function cobrar(id) {
+  const a = A.find(x => x.id == id), op = ['Efectivo', 'Bizum', 'Tarjeta'].map(f => `<option ${a.forma === f ? 'selected' : ''}>${f}</option>`).join('');
+  modal(`<h3 style="margin-top:0">Cobrar a ${esc(a.nombre)}</h3>
+  <label><input type="checkbox" id="c_r" checked style="width:auto"> Incluye cuota mensual (renueva 1 mes)</label>
+  <label style="display:block;margin-top:8px">Cuota (€)</label><input id="c_i" type="number" value="${esc(a.importe)}">
+  <div class="row"><div><label>Extra (€)</label><input id="c_x" type="number" value="0"></div><div><label>Concepto del extra</label><input id="c_c" value="Matrícula"></div></div>
+  <label>Forma de pago</label><select id="c_f">${op}</select>
+  <div class="row"><button class="b p" onclick="confirmarCobro('${id}')">Confirmar cobro</button><button class="b s" onclick="cerrar()">Cancelar</button></div>`);
+}
+async function confirmarCobro(id) {
+  const a = A.find(x => x.id == id), r = c_r.checked, cu = r ? Number(c_i.value) || 0 : 0, ex = Number(c_x.value) || 0;
+  if (cu + ex <= 0) return alert('Pon un importe');
+  a.importe = c_i.value; a.forma = c_f.value;
+  const p = await registrarPago(a, { cuota: cu, extra: ex, concepto: ex ? c_c.value : '', renovar: r });
+  ULT = { a, p }; pintar();
+  modal(`<h3 style="margin-top:0">Cobro registrado</h3><p>${esc(a.nombre)} · ${p.importe}€ (${esc(p.forma)}${ex ? ' · incluye ' + esc(p.concepto) : ''}).<br>Próximo cobro: ${fecha(a.vence)}.</p>
+  <div class="row"><button class="b g" onclick="enviarPago()">Enviar aviso de pago</button><button class="b s" onclick="cerrar()">Listo</button></div>`);
+}
+async function registrarPago(a, o) {
+  const p = { fecha: hoy(), alumno: a.id, nombre: a.nombre, importe: (Number(o.cuota) || 0) + (Number(o.extra) || 0), cuota: o.cuota, extra: o.extra, concepto: o.concepto || '', forma: a.forma };
+  const r = await api('guardar', 'pagos', p); p.id = r.id; P.push(p);
+  if (o.renovar) { a.vence = prox1(a.vence > hoy() ? a.vence : hoy()); await api('guardar', 'alumnos', { id: a.id, vence: a.vence, importe: a.importe, forma: a.forma }); }
+  return p;
+}
+function envia(a, t) {
+  if (!a.tel) return alert('Este alumno no tiene teléfono. Añádelo en su ficha.');
+  window.open('https://wa.me/' + a.tel.replace(/\D/g, '') + '?text=' + encodeURIComponent(t), '_blank');
+}
+const rell = (t, a, p) => t.replace(/{nombre}/g, a.nombre).replace(/{importe}/g, p ? p.importe : a.importe).replace(/{forma}/g, p ? p.forma : a.forma).replace(/{fecha}/g, fecha(a.vence)).replace(/{vence}/g, fecha(a.vence));
+function enviarPago() { envia(ULT.a, rell(MS.p, ULT.a, ULT.p)); }
+function felicitar(id) { const a = A.find(x => x.id == id); envia(a, rell(MS.c, a)); }
+function recordar(id) {
+  const a = A.find(x => x.id == id); if (!a.tel) return alert('Este alumno no tiene teléfono. Añádelo en su ficha.');
+  const t = MS.r.replace(/{nombre}/g, a.nombre).replace(/{importe}/g, a.importe).replace(/{fecha}/g, fecha(a.vence));
+  window.open('https://wa.me/' + a.tel.replace(/\D/g, '') + '?text=' + encodeURIComponent(t), '_blank');
+}
+async function guardarMsg() { MS = { r: m_r.value, c: m_c.value, p: m_p.value }; await api('guardar', 'ajustes', { id: 'cfg', r: MS.r, c: MS.c, p: MS.p }); alert('Mensajes guardados'); }
+
+/* ===== HOJA DEL MES (CSV que abre en Excel) ===== */
+function descargar() {
+  const q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', L = [];
+  L.push(['ALTAS ' + mes].map(q).join(';'), ['Nombre', 'Teléfono', 'Alta', 'Forma de pago'].map(q).join(';'));
+  A.filter(a => (a.alta || '').slice(0, 7) === mes).forEach(a => L.push([a.nombre, a.tel, fecha(a.alta), a.forma].map(q).join(';')));
+  L.push('', ['BAJAS ' + mes].map(q).join(';'), ['Nombre', 'Teléfono', 'Baja'].map(q).join(';'));
+  A.filter(a => (a.baja || '').slice(0, 7) === mes).forEach(a => L.push([a.nombre, a.tel, fecha(a.baja)].map(q).join(';')));
+  L.push('', ['COBROS ' + mes].map(q).join(';'), ['Día', 'Alumno', 'Forma de pago', 'Cuota', 'Extra', 'Concepto', 'Total'].map(q).join(';'));
+  P.filter(p => p.fecha.slice(0, 7) === mes).forEach(p => L.push([fecha(p.fecha), p.nombre, p.forma, p.cuota, p.extra, p.concepto, p.importe].map(q).join(';')));
+  L.push('', ['ESTADO DE CUOTAS'].map(q).join(';'), ['Alumno', 'Actividad', 'Veces por semana', 'Cuota', 'Estado', 'Próximo cobro'].map(q).join(';'));
+  A.forEach(a => L.push([a.nombre, a.actividad, a.veces, a.importe, est(a), fecha(a.vence)].map(q).join(';')));
+  const b = new Blob(['\ufeff' + L.join('\n')], { type: 'text/csv;charset=utf-8' }), u = URL.createObjectURL(b), l = document.createElement('a');
+  l.href = u; l.download = 'gimnasio_' + mes + '.csv'; l.click(); URL.revokeObjectURL(u);
+}
+var stream = null;
+iniciarLicencia();
+</script>
+</body>
+</html>
